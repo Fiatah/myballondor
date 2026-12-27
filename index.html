@@ -25,7 +25,7 @@ th button{margin:0;border:0;padding:0;font-weight:700;color:var(--blue);backgrou
 <label><input id="retenir" type="checkbox"> Retenir la clé sur cet appareil</label>
 <label for="saison">Saison</label><select id="saison"></select>
 <label for="noms">Candidats (un par ligne : nom, ou Nom#identifiant pour forcer un joueur)</label><textarea id="noms" rows="8"></textarea>
-<label for="adv">Coefficient adversaire en coupe et en sélection (1,1 à 2)</label><input id="adv" type="number" min="1.1" max="2" step="0.1" value="1.5">
+<label for="adv">Adversaires en sélection, en attendant le classement FIFA (1,1 à 2)</label><input id="adv" type="number" min="1.1" max="2" step="0.1" value="1.5">
 <button id="go">Calculer le classement</button><button id="exp">Exporter la sauvegarde</button><button id="imp">Importer une sauvegarde</button><button id="vider">Vider les données téléchargées</button>
 <input id="fichier" type="file" accept=".json" hidden>
 <p id="etat" role="status"></p>
@@ -33,16 +33,17 @@ th button{margin:0;border:0;padding:0;font-weight:700;color:var(--blue);backgrou
 <p class="sub">Clique sur une compétition pour la déplier, sur un joueur pour voir ses matchs.</p>
 <div id="res"></div><div id="detail"></div>
 <details><summary>Barème appliqué</summary>
-<p>Points d’un match = note × coefficient de niveau × coefficient adversaire.</p>
-<p>Championnat : Angleterre 1,3 ; Espagne 1,25 ; Italie et Allemagne 1,15 ; France 1,1. Seuls les matchs contre les 10 mieux classés (hors équipe du joueur) comptent : 2,0 contre le 1er, puis 1,9… jusqu’à 1,1 contre le 10e.</p>
-<p>Coupe nationale : finale au coefficient du pays, demi-finale 0,1 de moins. Supercoupe : coefficient du pays. Supercoupe UEFA et Mondial des clubs : finale à 1,4.</p>
-<p>Ligue des champions : groupes 1,2 ; 8es 1,4 ; quarts 1,6 ; demies 1,8 ; finale 2. Mondial : 1,1 ; 1,2 ; 1,3 ; 1,5 ; 1,7 ; 2. Euro : groupes 1,1 ; 8es 1,2 ; quarts 1,4 ; demies 1,6 ; finale 1,8. Copa América : 1,1 ; 1,3 ; 1,4 ; 1,5. CAN : 1,1 à 1,4 à partir des 8es. Coupe d’Asie : 1,1 à 1,3 à partir des quarts.</p></details>
+<p>Points = note × adversaire × niveau. Adversaire : classement UEFA avant la saison (rang 1 à 10 : 2,0 ; 11 à 20 : 1,9 ; … 91 à 100 : 1,1 ; au-delà : 1,0).</p>
+<p>Championnat : niveau de 2,0 à 1,1 pour les 10 premiers. Coupe nationale : demie 1,8, finale 2,0. Ligue des champions et Ligue Europa : 1,2 ; 1,4 ; 1,6 ; 1,8 ; 2. Mondial des clubs 1,3. Supercoupe UEFA 1,4.</p></details>
 <script>
 const $=id=>document.getElementById(id);
-const lire=(k,d=null)=>{try{return JSON.parse(localStorage.getItem('bo:'+k))??d}catch(e){return d}};
-const ecrire=(k,v)=>{try{localStorage.setItem('bo:'+k,JSON.stringify(v))}catch(e){dire('Sauvegarde impossible dans ce navigateur : utilise « Exporter ».')}};
+/* classements enregistrés sous forme compacte pour tenir dans le navigateur */
+const serre=(o,f)=>Object.fromEntries(Object.entries(o).map(([k,j])=>[k,{...j,lignes:j.lignes.map(f)}]));
+const lire=(k,d=null)=>{try{const v=JSON.parse(localStorage.getItem('bo:'+k))??d;return k.startsWith('classementv2:')?serre(v,x=>Array.isArray(x)?{cat:x[0],col:x[1],niv:x[2],adv:x[3],d:x[4],m:x[5],note:x[6],pts:x[6]*x[2]*x[3]}:x):v}catch(e){return d}};
+const ecrire=(k,v)=>{try{if(k.startsWith('classementv2:'))v=serre(v,x=>[x.cat,x.col,x.niv,x.adv,x.d,x.m,x.note]);localStorage.setItem('bo:'+k,JSON.stringify(v))}catch(e){dire('Sauvegarde impossible dans ce navigateur : utilise « Exporter ».')}};
 const dire=t=>$('etat').textContent=t;
 const NOMINES={
+cumul:"Lionel Messi,Cristiano Ronaldo,Robert Lewandowski,Karim Benzema,Kylian Mbappé,Erling Haaland,Kevin De Bruyne,Mohamed Salah,Sadio Mané,Neymar,Jorginho,N'Golo Kanté,Luka Modrić,Thibaut Courtois,Vinicius Junior,Rodri,Jude Bellingham,Harry Kane,Ousmane Dembélé,Lamine Yamal,Raphinha,Vitinha,Achraf Hakimi,Gianluigi Donnarumma,Pedri,Khvicha Kvaratskhelia,Cole Palmer,Nuno Mendes,Désiré Doué,João Neves,Fabián Ruiz,Lautaro Martínez,Julián Álvarez,Emiliano Martínez,Rúben Dias,Virgil van Dijk,Antonio Rüdiger,William Saliba,David Alaba,Dani Carvajal,Trent Alexander-Arnold,Andrew Robertson,João Cancelo,Alphonso Davies,Theo Hernández,Marquinhos,Gabriel Magalhães,Alessandro Bastoni,Joško Gvardiol,Jules Koundé,Pau Cubarsí,Alisson Becker,Ederson,Manuel Neuer,Jan Oblak,Mike Maignan,Yassine Bounou,Toni Kroos,Federico Valverde,Declan Rice,Martin Ødegaard,Bruno Fernandes,Bernardo Silva,İlkay Gündoğan,Phil Foden,Bukayo Saka,Florian Wirtz,Jamal Musiala,Michael Olise,Joshua Kimmich,Thomas Müller,Frenkie de Jong,Gavi,Nicolò Barella,Hakan Çalhanoğlu,Alexis Mac Allister,Enzo Fernández,Scott McTominay,Granit Xhaka,Dani Olmo,Antoine Griezmann,Son Heung-min,Rafael Leão,Victor Osimhen,Ademola Lookman,Viktor Gyökeres,Serhou Guirassy,Alexander Isak,Romelu Lukaku,Ciro Immobile,Luis Díaz,Nico Williams,Alejandro Grimaldo,Artem Dovbyk,Mats Hummels,Denzel Dumfries,Riyad Mahrez,Raheem Sterling,Mason Mount,Christopher Nkunku,Dušan Vlahović,Ángel Di María",
 2023:'Rodri,Vinicius Junior,Jude Bellingham,Dani Carvajal,Erling Haaland,Kylian Mbappé,Lautaro Martínez,Lamine Yamal,Toni Kroos,Harry Kane,Phil Foden,Florian Wirtz,Dani Olmo,Ademola Lookman,Nico Williams,Granit Xhaka,Federico Valverde,Emiliano Martínez,Martin Ødegaard,Hakan Çalhanoğlu,Bukayo Saka,Antonio Rüdiger,Rúben Dias,William Saliba,Cole Palmer,Declan Rice,Vitinha,Alejandro Grimaldo,Mats Hummels,Artem Dovbyk',
 2024:'Ousmane Dembélé,Lamine Yamal,Vitinha,Mohamed Salah,Raphinha,Achraf Hakimi,Kylian Mbappé,Cole Palmer,Gianluigi Donnarumma,Nuno Mendes,Pedri,Khvicha Kvaratskhelia,Harry Kane,Désiré Doué,Viktor Gyökeres,Vinicius Junior,Robert Lewandowski,Scott McTominay,João Neves,Lautaro Martínez,Serhou Guirassy,Alexis Mac Allister,Jude Bellingham,Fabián Ruiz,Denzel Dumfries,Michael Olise,Erling Haaland,Declan Rice,Virgil van Dijk,Florian Wirtz'};
 /* cache des réponses : IndexedDB (grande capacité), sinon mémoire */
@@ -74,7 +75,7 @@ const nomDe=x=>x&&typeof x==='object'?x.name:x;
 const CHAMPIONNATS=[[/^premier league$/i,/england|^en$/i,1.3],[/^la ?liga$/i,/spain|^es$/i,1.25],[/^serie a$/i,/ital|^it$/i,1.15],[/^bundesliga$/i,/german|^de$/i,1.15],[/^ligue 1$/i,/franc|^fr$/i,1.1]];
 const COUPES=[[/^(emirates )?fa cup$/i,1.3],[/copa del rey/i,1.25],[/coppa italia/i,1.15],[/dfb.?pokal/i,1.15],[/coupe de france/i,1.1]];
 const SUPER=[[/community shield/i,1.3],[/supercopa de espa|spanish super/i,1.25],[/supercoppa|italian super/i,1.15],[/dfl.?super|german super/i,1.15],[/troph.e des champions/i,1.1]];
-const TOURNOIS=[[/^(uefa )?champions league$/i,'Ligue des champions',{g:1.2,r16:1.4,qf:1.6,sf:1.8,f:2}],[/world cup/i,'Sélection',{g:1.1,r32:1.2,r16:1.3,qf:1.5,sf:1.7,f:2}],[/^(uefa )?(euro\b|european championship)/i,'Sélection',{g:1.1,r16:1.2,qf:1.4,sf:1.6,f:1.8}],[/copa am[eé]rica/i,'Sélection',{g:1.1,qf:1.3,sf:1.4,f:1.5}],[/africa cup|cup of nations|afcon/i,'Sélection',{r16:1.1,qf:1.2,sf:1.3,f:1.4}],[/asian cup/i,'Sélection',{qf:1.1,sf:1.2,f:1.3}]];
+const TOURNOIS=[[/^(uefa )?champions league$/i,'Ligue des champions',{g:1.2,r16:1.4,qf:1.6,sf:1.8,f:2}],[/^(uefa )?europa league$/i,'Ligue Europa',{g:1.2,r16:1.4,qf:1.6,sf:1.8,f:2}],[/world cup/i,'Sélection',{g:1.1,r32:1.2,r16:1.3,qf:1.5,sf:1.7,f:2}],[/^(uefa )?(euro\b|european championship)/i,'Sélection',{g:1.1,r16:1.2,qf:1.4,sf:1.6,f:1.8}],[/copa am[eé]rica/i,'Sélection',{g:1.1,qf:1.3,sf:1.4,f:1.5}],[/africa cup|cup of nations|afcon/i,'Sélection',{g:1.1,r16:1.1,qf:1.2,sf:1.3,f:1.4}],[/asian cup/i,'Sélection',{qf:1.1,sf:1.2,f:1.3}]];
 function tour(e){
   const s=[e.stage,e.round_name,e.group_name].map(nomDe).join(' ').toLowerCase().replace(/[-_]/g,' ');
   if(/qualif|preliminary|third|3rd|play ?off/.test(s))return null;
@@ -85,23 +86,53 @@ function tour(e){
   if(/semi|1\/2/.test(s))return 'sf';
   return /\bfinals?\b/.test(s)&&!/1\//.test(s)?'f':null;
 }
-function bareme(e,ligue,equipe,rang,adv){
+function bareme(e,ligue,equipe,rang,adv,force){
   const n=ligue.name||'',t=tour(e);
   if(rang){
     if(/qualif|play ?off/i.test(nomDe(e.stage)||''))return null;
     const h=num(e.home_team_id,e.home_team),a=num(e.away_team_id,e.away_team);
     const i=rang.ids.filter(x=>x!==equipe).slice(0,10).indexOf(h===equipe?a:h);
-    return i<0?null:{cat:'Championnat',col:i+1,niv:rang.coef,adv:(20-i)/10};
+    return i<0?null:{cat:'Championnat',col:i+1,niv:(20-i)/10,adv:force()};
   }
   if(/women|u ?\d\d|qualif/i.test(n))return null;
-  const r=(cat,niv)=>({cat,col:t,niv,adv});
+  const r=(cat,niv)=>({cat,col:t,niv,adv:cat==='Sélection'?adv:force()});
   let c=COUPES.find(x=>x[0].test(n));
-  if(c)return t==='f'?r('Coupe nationale',c[1]):t==='sf'?r('Coupe nationale',c[1]-.1):null;
+  if(c)return t==='f'?r('Coupe nationale',2):t==='sf'?r('Coupe nationale',1.8):null;
   c=SUPER.find(x=>x[0].test(n));
   if(c)return t==='f'?r('Supercoupe',c[1]):null;
-  if(/uefa super ?cup|club world cup|intercontinental/i.test(n))return t==='f'?r('Clubs internationaux',1.4):null;
+  if(/uefa super ?cup|club world cup|intercontinental/i.test(n))return t==='f'?r('Clubs internationaux',/club world/i.test(n)?1.3:1.4):null;
   c=TOURNOIS.find(x=>x[0].test(n));
   return c&&c[2][t]?r(c[1],c[2][t]):null;
+}
+const RELAIS='https://young-cell-b5a8.benjfiata94.workers.dev';
+const ALIAS={'bayern munich':'bayern munchen','internazionale':'inter','inter milan':'inter','psg':'paris saint germain','paris sg':'paris saint germain','olympique lyonnais':'lyon','olympique lyon':'lyon','olympique marseille':'marseille','sporting lisbon':'sporting cp'};
+const cleClub=n=>{const s=String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\b(fc|cf|afc|ac|sc|ssc|as|rc|club|de|1)\b/g,' ').replace(/ +/g,' ').trim();return ALIAS[s]||s};
+function lireRangs(html){
+  const l=[];let rang=0;
+  for(const tr of new DOMParser().parseFromString(html,'text/html').querySelectorAll('tr')){
+    const c=[...tr.cells].map(x=>x.textContent.trim());
+    if(!c.some(x=>/^\d+\.\d{3}$/.test(x)))continue;
+    if(/^\d+$/.test(c[0]))rang=+c[0];
+    const nom=c.find(x=>/[A-Za-zÀ-ÿ]{2}/.test(x));
+    if(nom&&rang&&rang<=100)l.push([cleClub(nom),rang]);
+  }
+  return l;
+}
+async function uefa(an){
+  const garde=lire('uefa:'+an);if(garde)return garde;
+  const m=an>=2018?'method5':an>=2009?'method4':'method2';
+  let l=[];
+  try{const r=await fetch(RELAIS+'/uefa/'+m+'/trank'+an+'.html');if(r.ok)l=lireRangs(await r.text())}catch(e){}
+  if(l.length<50)throw Object.assign(new Error('Classement UEFA '+an+' illisible : vérifie que le nouveau code du relais est déployé.'),{fatal:true});
+  ecrire('uefa:'+an,l);return l;
+}
+const inconnus=new Set();
+function coefClub(nom,clubs){
+  const k=cleClub(nom),mots=k.split(' ');
+  let t=clubs.filter(x=>x[0]===k);
+  if(!t.length)t=clubs.filter(x=>{const m=x[0].split(' ');return m.every(w=>mots.includes(w))||mots.every(w=>m.includes(w))});
+  if(t.length!==1){inconnus.add(nom);return 1}
+  return (20-Math.floor((t[0][1]-1)/10))/10;
 }
 const simple=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 async function trouver(ligne){
@@ -120,7 +151,7 @@ async function classementLigue(id,dates){
   }
   return Object.values(t).sort((x,y)=>y.pts-x.pts||y.diff-x.diff||y.buts-x.buts).map(x=>x.id);
 }
-async function calculer(p,an,adv,ligues,rangs){
+async function calculer(p,an,adv,ligues,rangs,clubs){
   const dates='date_from='+an+'-08-01&date_to='+(an+1)+'-07-31';
   const stats=await tout('/players/'+p.id+'/stats/?'+dates);
   if(!stats.length)throw new Error('aucun match fourni par Bzzoiro');
@@ -138,7 +169,8 @@ async function calculer(p,an,adv,ligues,rangs){
     const pays=String(nomDe(ligue.country)||ligue.country_code||'');
     const champ=CHAMPIONNATS.find(c=>c[0].test(ligue.name)&&c[1].test(pays));
     if(champ&&!rangs[lid])rangs[lid]={coef:champ[2],ids:await classementLigue(lid,dates)};
-    const b=bareme(e,ligue,num(st.team_id,st.team),rangs[lid],adv);
+    const moi=num(st.team_id,st.team),autre=num(e.home_team_id,e.home_team)===moi?e.away_team:e.home_team;
+    const b=bareme(e,ligue,moi,rangs[lid],adv,()=>coefClub(nomDe(autre),clubs));
     if(!b){ignores.add(ligue.name||'compétition '+lid);continue}
     const note=+st.rating;if(!note){sans++;continue}
     const pts=note*b.niv*b.adv;total+=pts;
@@ -148,7 +180,7 @@ async function calculer(p,an,adv,ligues,rangs){
 }
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const bouton=(t,f)=>{const b=el('button',t);b.onclick=f;return b};
-const CATS=['Championnat','Coupe nationale','Supercoupe','Ligue des champions','Clubs internationaux','Sélection'];
+const CATS=['Championnat','Coupe nationale','Supercoupe','Ligue des champions','Ligue Europa','Clubs internationaux','Sélection'];
 const ORDRE=['g','r32','r16','qf','sf','f'],TOURS={g:'Groupes',r32:'16es',r16:'8es',qf:'Quarts',sf:'Demies',f:'Finale'};
 const ouvert=new Set();
 const somme=l=>l.reduce((s,x)=>s+x.pts,0);
@@ -158,9 +190,18 @@ function cellule(l,sep){
   td.title=l.map(x=>x.d+' '+x.m+' : '+x.note+' × '+x.niv.toFixed(2)+' × '+x.adv.toFixed(1)).join('\n');
   return td;
 }
+const PERIODE=[2020,2021,2022,2023,2024,2025];
+function cumul(){
+  const t={};
+  for(const a of PERIODE)for(const [id,j] of Object.entries(lire('classementv2:'+a,{}))){
+    const c=t[id]||(t[id]={...j,total:0,sans:0,ignores:[],lignes:[]});
+    c.total+=j.total;c.sans+=j.sans;c.lignes.push(...j.lignes);c.ignores=[...new Set([...c.ignores,...j.ignores])];
+  }
+  return t;
+}
 function afficher(){
-  const an=+$('saison').value,l=Object.values(lire('classement:'+an,{})).sort((a,b)=>b.total-a.total).slice(0,30);
-  $('detail').replaceChildren();$('res').replaceChildren(el('h2','Top '+(l.length||30)+', saison '+an+'-'+(an+1)));
+  const v=$('saison').value,an=+v,l=Object.values(v==='cumul'?cumul():lire('classementv2:'+v,{})).sort((a,b)=>b.total-a.total).slice(0,100);
+  $('detail').replaceChildren();$('res').replaceChildren(el('h2','Top '+(l.length||100)+(v==='cumul'?', cumul 2020 à 2026':', saison '+an+'-'+(an+1))));
   if(!l.length){$('res').append(el('p','Aucun classement enregistré. Vérifie les candidats puis lance le calcul.'));return}
   const cols=[];
   CATS.forEach(c=>{
@@ -192,40 +233,43 @@ function detail(j){
   $('detail').scrollIntoView();
 }
 for(let a=2026;a>=2006;a--)$('saison').add(new Option(a+'-'+(a+1),a));
+$('saison').add(new Option('Cumul 2020 à 2026','cumul'),0);
 $('saison').value=lire('saison',2023);
 const charger=()=>{const a=$('saison').value;$('noms').value=lire('noms:'+a,(NOMINES[a]||'').split(',').join('\n'));afficher()};
-$('saison').onchange=()=>{ecrire('saison',+$('saison').value);charger()};
+$('saison').onchange=()=>{ecrire('saison',$('saison').value);charger()};
 $('noms').oninput=()=>ecrire('noms:'+$('saison').value,$('noms').value);
 $('ar').onchange=()=>{if($('ar').checked)ouvert.add('Championnat');afficher()};
 $('cle').value=lire('cle','');$('retenir').checked=!!$('cle').value;
 const garderCle=()=>$('retenir').checked?ecrire('cle',$('cle').value.trim()):localStorage.removeItem('bo:cle');
 $('retenir').onchange=$('cle').onchange=()=>{try{garderCle()}catch(e){}};
 $('go').onclick=async()=>{
-  const an=+$('saison').value,adv=Math.min(2,Math.max(1.1,+$('adv').value||1.5));
+  const v=$('saison').value,adv=Math.min(2,Math.max(1.1,+$('adv').value||1.5));
   const noms=$('noms').value.split('\n').map(s=>s.trim()).filter(Boolean);
   if(!$('cle').value.trim()||!noms.length){dire('Entre ta clé API et au moins un joueur.');return}
   $('go').disabled=$('saison').disabled=true;
-  finie=Date.now()>Date.UTC(an+1,7,7);for(const k in mem)delete mem[k];
-  const res={},echecs=[],ligues={},rangs={},avant=lire('classement:'+an,{});
+  const echecs=[];
   try{
-    for(const x of await tout('/leagues/'))ligues[x.id]=x;
-    for(const [i,n] of noms.entries()){
-      dire('Joueur '+(i+1)+' sur '+noms.length+' : '+n);
-      try{const j=await calculer(await trouver(n),an,adv,ligues,rangs);res[j.id]=j;ecrire('classement:'+an,{...avant,...res});afficher()}
-      catch(e){if(e.fatal)throw e;echecs.push(n+' ('+e.message+')')}
+    for(const an of v==='cumul'?PERIODE:[+v]){
+      finie=Date.now()>Date.UTC(an+1,7,7);for(const k in mem)delete mem[k];
+      const clubs=await uefa(an),res={},ligues={},rangs={},avant=lire('classementv2:'+an,{});
+      for(const x of await tout('/leagues/'))ligues[x.id]=x;
+      for(const [i,n] of noms.entries()){
+        dire('Saison '+an+'-'+(an+1)+', joueur '+(i+1)+' sur '+noms.length+' : '+n);
+        try{const j=await calculer(await trouver(n),an,adv,ligues,rangs,clubs);res[j.id]=j;ecrire('classementv2:'+an,{...avant,...res});afficher()}
+        catch(e){if(e.fatal)throw e;echecs.push(n+' '+an+' ('+e.message+')')}
+      }
     }
-    if(Object.keys(res).length)ecrire('classement:'+an,echecs.length?{...avant,...res}:res);
-    afficher();dire('Classement terminé.'+(echecs.length?'\nNon calculés : '+echecs.join(', '):''));
+    afficher();dire('Classement terminé.'+(echecs.length?'\nNon calculés : '+echecs.join(', '):'')+(inconnus.size?'\nAdversaires comptés 1,0 faute de correspondance UEFA : '+[...inconnus].join(', '):''));
   }catch(e){dire(e.message+'\nRelance plus tard : ce qui est téléchargé pour une saison terminée est réutilisé.')}
   $('go').disabled=$('saison').disabled=false;
 };
 $('exp').onclick=()=>{
-  const d={};try{for(const k in localStorage)if(/^bo:(classement|noms):/.test(k))d[k]=localStorage.getItem(k)}catch(e){}
+  const d={};try{for(const k in localStorage)if(/^bo:(classementv2|noms):/.test(k))d[k]=localStorage.getItem(k)}catch(e){}
   const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='ballon-dor-sauvegarde.json';a.click();
 };
 $('imp').onclick=()=>$('fichier').click();
 $('fichier').onchange=async()=>{
-  try{const d=JSON.parse(await $('fichier').files[0].text());for(const k in d)if(/^bo:(classement|noms):/.test(k))localStorage.setItem(k,d[k]);charger();dire('Sauvegarde importée.')}
+  try{const d=JSON.parse(await $('fichier').files[0].text());for(const k in d)if(/^bo:(classementv2|noms):/.test(k))localStorage.setItem(k,d[k]);charger();dire('Sauvegarde importée.')}
   catch(e){dire('Ce fichier n’est pas une sauvegarde lisible.')}
   $('fichier').value='';
 };
