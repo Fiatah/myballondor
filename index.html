@@ -87,7 +87,7 @@ const nomDe=x=>x&&typeof x==='object'?x.name:x;
 const CHAMPIONNATS=[[/^premier league$/i,/england|^en$/i,1.3],[/^la ?liga$/i,/spain|^es$/i,1.25],[/^serie a$/i,/ital|^it$/i,1.15],[/^bundesliga$/i,/german|^de$/i,1.15],[/^ligue 1$/i,/franc|^fr$/i,1.1]];
 const COUPES=[[/^(emirates )?fa cup$/i,1.3],[/copa del rey/i,1.25],[/coppa italia/i,1.15],[/dfb.?pokal/i,1.15],[/coupe de france/i,1.1]];
 const SUPER=[[/community shield/i,1.3],[/supercopa de espa|spanish super/i,1.25],[/supercoppa|italian super/i,1.15],[/dfl.?super|german super/i,1.15],[/troph.e des champions/i,1.1]];
-const TOURNOIS=[[/^(uefa )?champions league$/i,'Ligue des champions',{g:1.2,r16:1.6,qf:1.8,sf:2,f:2.3}],[/^(uefa )?europa league$/i,'Ligue Europa',{g:1.1,r16:1.2,qf:1.3,sf:1.4,f:1.5}],[/world cup/i,'Sélection',{g:1.2,r32:1.4,r16:1.6,qf:1.8,sf:2,f:2.3}],[/^(uefa )?(euro\b|european championship)|copa am[eé]rica|africa cup|cup of nations|afcon|asian cup|gold cup/i,'Sélection',{g:1.1,r32:1.2,r16:1.4,qf:1.6,sf:1.8,f:2}]];
+const TOURNOIS=[[/^(uefa )?champions league$/i,'Ligue des champions',{g:1.2,r16:1.4,qf:1.6,sf:1.8,f:2.0}],[/^(uefa )?europa league$/i,'Ligue Europa',{g:1.1,r16:1.2,qf:1.3,sf:1.4,f:1.5}],[/world cup/i,'Sélection',{g:1.2,r32:1.4,r16:1.6,qf:1.8,sf:2,f:2.3}],[/^(uefa )?(euro\b|european championship)|copa am[eé]rica|africa cup|cup of nations|afcon|asian cup|gold cup/i,'Sélection',{g:1.1,r32:1.2,r16:1.4,qf:1.6,sf:1.8,f:2}]];
 function tour(e){
   const s=[e.stage,e.round_name,e.group_name].map(nomDe).join(' ').toLowerCase().replace(/[-_]/g,' ');
   if(/qualif|preliminary|third|3rd|play ?off/.test(s))return null;
