@@ -37,7 +37,15 @@ th button{margin:0;border:0;padding:0;font-weight:700;color:var(--blue);backgrou
 <p>Championnat : 1er et 2e 1,1 ; les autres 1,0 (10 premiers, hors équipe du joueur ; moyenne de l’aller et du retour). Supercoupes et Mondial des clubs : une seule case, moyenne de toutes les finales jouées.</p>
 <p>Ligue des champions : 1,2 ; 1,6 ; 1,8 ; 2,0 ; 2,3 (barrages non comptés). Ligue Europa : 1,1 ; 1,2 ; 1,3 ; 1,4 ; 1,5.</p>
 <p>Coupes continentales des sélections : poules 1,1 ; 16es 1,2 ; 8es 1,4 ; quarts 1,6 ; demies 1,8 ; finale 2,0. Coupe du monde : 1,2 ; 1,4 ; 1,6 ; 1,8 ; 2,0 ; 2,3. Coupe nationale : demie 1,3, finale 1,5. Supercoupes nationales et Mondial des clubs 1,3 ; Supercoupe UEFA 1,4.</p>
-<p>Bonus au vainqueur, sur les points marqués dans la compétition : +25 % en Ligue des champions et Coupe du monde ; +20 % en championnat, coupe nationale, Ligue Europa et coupes continentales des sélections. Rien pour les supercoupes et le Mondial des clubs.</p>
+<p>Bonus au vainqueur, ajouté seulement aux points marqués dans la compétition gagnée. La performance compte d’abord ; le bonus est d’autant plus grand que le titre est difficile et rare.</p>
+<ul>
+<li>Coupe du monde : +30 % (tous les quatre ans, face au monde entier).</li>
+<li>Ligue des champions : +25 % (les meilleurs clubs d’Europe).</li>
+<li>Euro, Copa América, CAN et autres coupes continentales : +25 % (occasion rare).</li>
+<li>Championnat : +20 % (régularité sur toute une saison).</li>
+<li>Coupe nationale et Ligue Europa : +10 %.</li>
+<li>Supercoupes et Mondial des clubs : aucun bonus.</li>
+</ul>
 <p>Sélections et coupes nationales : les poules comptent au plus comme 3 matchs, et un tour en plusieurs manches comme un seul match (moyenne).</p></details>
 <script>
 const $=id=>document.getElementById(id);
@@ -252,14 +260,16 @@ for(const l of PALMARES.split('\n')){
   const [an,ldc,el_,champ,coupe,sel]=l.split('|'),g=GAGNANTS[an]={ldc:[ldc],el:[el_],champ:champ.split(','),coupe:coupe.split(',')};
   for(const x of sel.split(';').filter(Boolean)){const [k,v]=x.split('=');g[k]=[v]}
 }
-const BONUS={'Championnat':['champ',.2],'Coupe nationale':['coupe',.2],'Ligue des champions':['ldc',.25],'Ligue Europa':['el',.2],'Sélection':[null,.2]};
+/* BARÈME DES BONUS : part ajoutée aux points marqués dans la compétition gagnée (.25 = +25 %) */
+const BONUS={'Championnat':['champ',.2],'Coupe nationale':['coupe',.1],'Ligue des champions':['ldc',.25],'Ligue Europa':['el',.1],'Sélection':[null,.25]};
+const BONUS_MONDIAL=.3;
 function bonus(x){
   const b=BONUS[x.cat];if(!b||!x.eq)return 0;
   let an=+x.d.slice(0,4)-(+x.d.slice(5,7)<8?1:0);
   /* fins de compétitions 2019-2020 jouées en août 2020 (Covid) */
   if(x.d.startsWith('2020-08')&&['Coupe nationale','Ligue des champions','Ligue Europa'].includes(x.cat))an=2019;
   const k=b[0]||x.comp,liste=GAGNANTS[an]?.[k]||[];
-  return liste.some(n=>cleEq(n)===cleEq(x.eq))?x.pts*(k==='wc'?.25:b[1]):0;
+  return liste.some(n=>cleEq(n)===cleEq(x.eq))?x.pts*(k==='wc'?BONUS_MONDIAL:b[1]):0;
 }
 const sommeBonus=l=>l.reduce((s,x)=>s+bonus(x),0);
 const final=j=>j.total+sommeBonus(j.lignes);
