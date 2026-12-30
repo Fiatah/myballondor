@@ -21,6 +21,7 @@ th button{margin:0;border:0;padding:0;font-weight:700;color:var(--blue);backgrou
 .nom button{color:var(--ink);font-weight:600}.sub{color:var(--mute);font-size:.82rem}.tot{color:var(--gold);font-weight:700}
 </style></head><body>
 <h1>Mon Ballon d’Or</h1>
+<details id="reglages"><summary>Clé API Bzzoiro (à entrer une seule fois)</summary><input id="cle" type="password" autocomplete="off" aria-label="Clé API Bzzoiro"></details>
 <label for="saison">Saison</label><select id="saison"></select>
 <label for="adv">Coefficient de secours pour les sélections sans classement FIFA (1,1 à 2)</label><input id="adv" type="number" min="1.1" max="2" step="0.1" value="1.5">
 <button id="go">▶ Valider et classer</button><button id="exp">Exporter la sauvegarde</button><button id="imp">Importer une sauvegarde</button><button id="vider">Vider les données téléchargées</button>
@@ -92,7 +93,7 @@ async function api(chemin){
   if(finie){const v=await cache('readonly',s=>s.get(chemin));if(v!==undefined)return mem[chemin]=v}
   for(let essai=0;;essai++){
     let r;
-    try{r=await fetch('https://young-cell-b5a8.benjfiata94.workers.dev/api/v2'+chemin)}
+    try{r=await fetch('https://young-cell-b5a8.benjfiata94.workers.dev/api/v2'+chemin,{headers:$('cle').value.trim()?{Authorization:'Token '+$('cle').value.trim()}:{}})}
     catch(e){throw Object.assign(new Error('Bzzoiro n’a pas répondu (réseau ou blocage CORS).'),{fatal:true})}
     if(r.status===429&&essai<3){await new Promise(f=>setTimeout(f,5000*(essai+1)));continue}
     if(!r.ok)throw Object.assign(new Error('Erreur '+r.status+' sur '+chemin),{fatal:[401,403,429].includes(r.status)});
@@ -355,7 +356,8 @@ $('saison').value=lire('saison',2023);
 const charger=()=>afficher();
 $('saison').onchange=()=>{ecrire('saison',$('saison').value);charger()};
 $('ar').onchange=()=>{if($('ar').checked)ouvert.add('Championnat');afficher()};
-try{localStorage.removeItem('bo:cle')}catch(e){}
+$('cle').value=lire('cle','');$('reglages').open=!$('cle').value;
+$('cle').onchange=()=>ecrire('cle',$('cle').value.trim());
 $('go').onclick=async()=>{
   const v=$('saison').value,adv=Math.min(2,Math.max(1.1,+$('adv').value||1.5));
   const noms=TOUS;let absents=0;
@@ -377,7 +379,7 @@ $('go').onclick=async()=>{
       }
     }
     afficher();dire('Classement terminé.'+(absents?'\n'+absents+' joueur(s) sans match cette saison.':'')+(echecs.length?'\nNon calculés : '+echecs.join(', '):'')+(inconnus.size?'\nAdversaires sans correspondance dans les classements : '+[...inconnus].join(', '):'')+(soucisFifa?'\n'+soucisFifa:''));
-  }catch(e){dire(e.message+'\nRelance plus tard : ce qui est téléchargé pour une saison terminée est réutilisé.')}
+  }catch(e){if(/Erreur 40[13]/.test(e.message))$('reglages').open=true;dire(e.message+'\nRelance plus tard : ce qui est téléchargé pour une saison terminée est réutilisé.')}
   $('go').disabled=$('saison').disabled=false;
 };
 $('exp').onclick=()=>{
