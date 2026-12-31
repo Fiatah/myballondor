@@ -42,7 +42,7 @@ th button{margin:0;border:0;padding:0;font-weight:700;color:var(--blue);backgrou
 <li>Coupe nationale et Ligue Europa : +10 %.</li>
 <li>Supercoupes et Mondial des clubs : aucun bonus.</li>
 </ul>
-<p>Meilleur joueur : +10 % de plus à celui qui marque le plus de points (hors bonus) sur une saison en Ligue des champions, en Coupe du monde, en Premier League, en Liga, en Serie A, en Bundesliga ou en Ligue 1. Ce bonus s’ajoute à celui du vainqueur et ne porte que sur les points de cette compétition.</p>
+<p>Meilleur joueur : +10 % de plus à celui qui marque le plus de points (hors bonus) sur une saison en Ligue des champions, en Coupe du monde, à l’Euro, à la CAN, à la Copa América, en Coupe d’Asie, à la Gold Cup, en Premier League, en Liga, en Serie A, en Bundesliga ou en Ligue 1. Ce bonus s’ajoute à celui du vainqueur et ne porte que sur les points de cette compétition.</p>
 <p>Sélections et coupes nationales : les poules comptent au plus comme 3 matchs, et un tour en plusieurs manches comme un seul match (moyenne).</p></details>
 <script>
 const $=id=>document.getElementById(id);
@@ -108,8 +108,9 @@ function saison(x){
   return +x.d.slice(0,4)-(+x.d.slice(5,7)<8?1:0);
 }
 /* MEILLEUR JOUEUR : +10 % à celui qui marque le plus de points (hors bonus), saison par saison,
-   en Ligue des champions, en Coupe du monde et dans chacun des 5 championnats */
+   en Ligue des champions, en Coupe du monde, dans chaque coupe continentale et dans chacun des 5 championnats */
 const BONUS_MEILLEUR=.1;
+const CONTINENTS={euro:'Euro',can:'CAN',copa:'Copa América',asie:'Coupe d’Asie',gold:'Gold Cup'};
 const LIGUES=['Premier League','Liga','Serie A','Bundesliga','Ligue 1'];
 let MEILLEURS=[];
 /* Le championnat d’un club : connu s’il a déjà été champion (les listes du palmarès suivent l’ordre de LIGUES),
@@ -135,6 +136,7 @@ function meilleurs(){
     let nom=null;
     if(x.cat==='Ligue des champions')nom='Ligue des champions';
     else if(x.cat==='Sélection'&&x.comp==='wc')nom='Coupe du monde';
+    else if(x.cat==='Sélection')nom=CONTINENTS[x.comp]||null;
     else if(x.cat==='Championnat'&&x.eq){const i=ligue(x.eq);if(i!=null)nom=LIGUES[i]}
     if(!nom)continue;
     const an=saison(x),g=groupes[an+'|'+nom]||(groupes[an+'|'+nom]={an,nom,joueurs:{}});
@@ -149,7 +151,7 @@ function meilleurs(){
   });
 }
 function listeMeilleurs(){
-  const ordre=['Ligue des champions','Coupe du monde',...LIGUES];
+  const ordre=['Ligue des champions','Coupe du monde',...Object.values(CONTINENTS),...LIGUES];
   const l=MEILLEURS.filter(g=>periode().includes(g.an)&&g.qui.length).sort((a,b)=>b.an-a.an||ordre.indexOf(a.nom)-ordre.indexOf(b.nom));
   const t=el('table'),ligne=(v,tag)=>{const tr=el('tr');v.forEach(x=>tr.append(el(tag,x)));t.append(tr)};
   ligne(['Saison','Compétition','Meilleur joueur (+10 %)','Points'],'th');
