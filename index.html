@@ -32,7 +32,7 @@ th button{margin:0;border:0;padding:0;font-weight:700;color:var(--blue);backgrou
 <p>Points = note × adversaire × niveau. Adversaire : classement UEFA (avant la saison) ou FIFA (avant le tournoi), par tranches de 5 rangs de 2,0 à 1,1, puis 1,0.</p>
 <p>Championnat : 1er et 2e 1,1 ; les autres 1,0 (10 premiers, hors équipe du joueur ; moyenne de l’aller et du retour). Supercoupes et Mondial des clubs : une seule case, moyenne de toutes les finales jouées.</p>
 <p>Ligue des champions : 1,2 ; 1,6 ; 1,8 ; 2,0 ; 2,3 (barrages non comptés). Ligue Europa : 1,1 ; 1,2 ; 1,3 ; 1,4 ; 1,5.</p>
-<p>Coupes continentales des sélections : poules 1,1 ; 16es 1,2 ; 8es 1,4 ; quarts 1,6 ; demies 1,8 ; finale 2,0. Coupe du monde : 1,2 ; 1,4 ; 1,6 ; 1,8 ; 2,0 ; 2,3. Coupe nationale : demie 1,3, finale 1,5. Supercoupes nationales et Mondial des clubs 1,3 ; Supercoupe UEFA 1,4.</p>
+<p>Coupes continentales des sélections (Euro, CAN, Copa América, Coupe d’Asie, Gold Cup) : seules les demi-finales (1,8) et la finale (2,0) comptent. Coupe du monde, en entier : poules 1,2 ; 16es 1,4 ; 8es 1,6 ; quarts 1,8 ; demies 2,0 ; finale 2,3. Coupe nationale : demie 1,3, finale 1,5. Supercoupes nationales et Mondial des clubs 1,3 ; Supercoupe UEFA 1,4.</p>
 <p>Bonus au vainqueur, ajouté seulement aux points marqués dans la compétition gagnée. La performance compte d’abord ; le bonus est d’autant plus grand que le titre est difficile et rare.</p>
 <ul>
 <li>Coupe du monde : +30 % (tous les quatre ans, face au monde entier).</li>
@@ -107,6 +107,7 @@ const final=j=>j.total+sommeBonus(j.lignes);
 const somme=l=>l.reduce((s,x)=>s+x.pts,0);
 function celluleBonus(l){const b=sommeBonus(l);return el('td',b?'+'+b.toFixed(1):'–','tot')}
 function cellule(l,sep){
+  l=l.filter(x=>!x.hors);
   const td=el('td',l.length?(sep?null:somme(l).toFixed(1)):'–');
   if(sep)l.forEach((x,i)=>td.append(el('div',(i?'Retour ':'Aller ')+x.pts.toFixed(1))));
   td.title=l.map(x=>x.d+' '+x.m+' : '+x.note+' × '+x.niv.toFixed(2)+' × '+x.adv.toFixed(1)).join('\n');
@@ -155,7 +156,7 @@ function afficher(){
 function detail(j){
   const t=el('table'),ligne=(v,tag)=>{const tr=el('tr');v.forEach(x=>tr.append(el(tag,x)));t.append(tr)};
   ligne(['Date','Match','Compétition','Note','Niveau','Adv.','Points','Équipe','Bonus'],'th');
-  j.lignes.forEach(x=>ligne([x.d,x.m,x.cat,x.note,x.niv.toFixed(2),x.adv.toFixed(1),x.pts.toFixed(1),x.eq||'?',bonus(x)?'+'+bonus(x).toFixed(1):'–'],'td'));
+  j.lignes.forEach(x=>ligne([x.d,x.m,x.cat,x.note,x.niv.toFixed(2),x.adv.toFixed(1),x.hors?'non compté':x.pts.toFixed(1),x.eq||'?',bonus(x)?'+'+bonus(x).toFixed(1):'–'],'td'));
   const w=el('div',null,'x');w.append(t);
   $('detail').replaceChildren(el('h2',j.nom+(j.club?' ('+j.club+')':'')),el('p','Matchs non comptés dans : '+(j.ignores.join(', ')||'aucune compétition'),'sub'),w);
   $('detail').scrollIntoView();
@@ -165,11 +166,16 @@ $('debut').onchange=()=>{if(+$('fin').value<=+$('debut').value)$('fin').value=+$
 $('fin').onchange=()=>{if(+$('debut').value>=+$('fin').value)$('debut').value=+$('fin').value-1;afficher()};
 $('rech').oninput=afficher;
 $('ar').onchange=()=>{if($('ar').checked)ouvert.add('Championnat');afficher()};
+/* coupes continentales : seules les demi-finales et les finales comptent ; la Coupe du monde compte en entier */
+function regle(j){
+  for(const x of j.lignes)if(x.cat==='Sélection'&&x.comp!=='wc'&&x.col!=='sf'&&x.col!=='f'){x.pts=0;x.hors=true}
+  j.total=somme(j.lignes);
+}
 (async()=>{
   try{
     const r=await fetch(FICHIER,{cache:'no-cache'});if(!r.ok)throw 0;
     const d=await r.json();
-    for(const k in d)if(k.startsWith('bo:classementv18:')){const j=serre(JSON.parse(d[k]),deplie);if(Object.keys(j).length)CL[k.slice(3)]=j}
+    for(const k in d)if(k.startsWith('bo:classementv18:')){const j=serre(JSON.parse(d[k]),deplie);if(Object.keys(j).length){Object.values(j).forEach(regle);CL[k.slice(3)]=j}}
     const annees=Object.keys(CL).map(k=>+k.split(':')[1]).sort((a,b)=>b-a);
     if(!annees.length)throw 0;
     DISPO=annees;
