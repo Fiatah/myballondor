@@ -20,7 +20,7 @@ thead th{position:sticky;top:0;background:var(--card);z-index:2}
 th button{margin:0;border:0;padding:0;font-weight:700;color:var(--blue);background:none}
 .nom button{color:var(--ink);font-weight:600}.sub{color:var(--mute);font-size:.82rem}.tot{color:var(--gold);font-weight:700}
 </style></head><body>
-<h1>Mon Ballon d’Or</h1>
+<h1>Mon Ballon d’Or, modèle B</h1>
 <label for="debut">De (année de départ)</label><select id="debut"></select>
 <label for="fin">À (année finale)</label><select id="fin"></select>
 <label for="rech">Chercher un joueur</label><input id="rech" type="search">
@@ -33,7 +33,7 @@ th button{margin:0;border:0;padding:0;font-weight:700;color:var(--blue);backgrou
 <p>Championnat : 1er et 2e 1,1 ; les autres 1,0 (10 premiers, hors équipe du joueur ; moyenne de l’aller et du retour). Supercoupes et Mondial des clubs : une seule case, moyenne de toutes les finales jouées.</p>
 <p>Ligue des champions : 1,2 ; 1,6 ; 1,8 ; 2,0 ; 2,3 (barrages non comptés). Ligue Europa : 1,1 ; 1,2 ; 1,3 ; 1,4 ; 1,5.</p>
 <p>Coupes continentales des sélections (Euro, CAN, Copa América, Coupe d’Asie, Gold Cup) : les poules et les 8es ne comptent que pour un seul match de référence (celui qui rapporte le plus de points), puis les quarts (1,6), les demies (1,8) et la finale (2,0) comptent. Coupe du monde, en entier : poules 1,2 ; 16es 1,4 ; 8es 1,6 ; quarts 1,8 ; demies 2,0 ; finale 2,3. Coupe nationale : demie 1,3, finale 1,5. Supercoupes nationales et Mondial des clubs 1,3 ; Supercoupe UEFA 1,4.</p>
-<p>Bonus du titre, réservé au joueur de l’équipe gagnante qui a marqué le plus de points dans la compétition gagnée, et ajouté seulement à ces points. La performance compte d’abord ; le bonus est d’autant plus grand que le titre est difficile et rare.</p>
+<p>Bonus du titre pour toute l’équipe gagnante, ajouté seulement aux points marqués dans la compétition gagnée. Le joueur de cette équipe qui a le plus de points reçoit 10 % de plus. La performance compte d’abord ; le bonus est d’autant plus grand que le titre est difficile et rare.</p>
 <ul>
 <li>Coupe du monde : +30 % (tous les quatre ans, face au monde entier).</li>
 <li>Ligue des champions : +25 % (les meilleurs clubs d’Europe).</li>
@@ -42,7 +42,6 @@ th button{margin:0;border:0;padding:0;font-weight:700;color:var(--blue);backgrou
 <li>Coupe nationale et Ligue Europa : +10 %.</li>
 <li>Supercoupes et Mondial des clubs : aucun bonus.</li>
 </ul>
-<p>Meilleur joueur : +10 % de plus à celui qui marque le plus de points (hors bonus) sur une saison en Ligue des champions, en Coupe du monde, à l’Euro, à la CAN, à la Copa América, en Coupe d’Asie, à la Gold Cup, en Premier League, en Liga, en Serie A, en Bundesliga ou en Ligue 1. Ce bonus s’ajoute à celui du vainqueur et ne porte que sur les points de cette compétition.</p>
 <p>Coupes nationales : les poules comptent au plus comme 3 matchs, et un tour en plusieurs manches comme un seul match (moyenne).</p></details>
 <script>
 const $=id=>document.getElementById(id);
@@ -101,19 +100,16 @@ function bonusTitre(x){
   const k=b[0]||x.comp,liste=GAGNANTS[an]?.[k]||[];
   return liste.some(n=>cleEq(n)===cleEq(x.eq))?x.pts*(k==='wc'?BONUS_MONDIAL:b[1]):0;
 }
-const bonus=x=>(x.chef?bonusTitre(x):0)+(x.meilleur?x.pts*BONUS_MEILLEUR:0);
+/* toute l’équipe gagnante a le bonus entier ; son meilleur joueur a 10 % de plus */
+const bonus=x=>bonusTitre(x)+(x.chef&&bonusTitre(x)>0?x.pts*.1:0);
 function saison(x){
   /* fins de compétitions 2019-2020 jouées en août 2020 (Covid) */
   if(x.d.startsWith('2020-08')&&['Coupe nationale','Ligue des champions','Ligue Europa'].includes(x.cat))return 2019;
   return +x.d.slice(0,4)-(+x.d.slice(5,7)<8?1:0);
 }
-/* MEILLEUR JOUEUR : +10 % à celui qui marque le plus de points (hors bonus), saison par saison,
-   en Ligue des champions, en Coupe du monde, dans chaque coupe continentale et dans chacun des 5 championnats */
-const BONUS_MEILLEUR=.1;
 const CONTINENTS={euro:'Euro',can:'CAN',copa:'Copa América',asie:'Coupe d’Asie',gold:'Gold Cup'};
-const LIGUES=['Premier League','Liga','Serie A','Bundesliga','Ligue 1'];
-let MEILLEURS=[],CHEFS=[];
-/* le bonus du titre ne va qu’au joueur de l’équipe gagnante qui a le plus de points dans la compétition gagnée */
+let CHEFS=[];
+/* les 10 % supplémentaires vont au joueur de l’équipe gagnante qui a le plus de points dans la compétition gagnée */
 function chefs(){
   const groupes={};
   for(const c of Object.values(CL))for(const [id,j] of Object.entries(c))for(const x of j.lignes){
@@ -125,61 +121,16 @@ function chefs(){
     p.pts+=x.pts;p.lignes.push(x);
   }
   CHEFS=Object.values(groupes).map(g=>{
-    const l=Object.values(g.joueurs),max=Math.max(...l.map(p=>p.pts)),premiers=l.filter(p=>p.pts>max-1e-9);
+    const l=Object.values(g.joueurs).sort((a,b)=>b.pts-a.pts),seuil=l[0].pts,premiers=l.filter(p=>p.pts>seuil-1e-9);
     premiers.forEach(p=>p.lignes.forEach(x=>x.chef=true));
-    return {an:g.an,nom:g.nom,eq:g.eq,qui:premiers.map(p=>p.nom),pts:max};
+    return {an:g.an,nom:g.nom,eq:g.eq,qui:premiers.map(p=>p.nom+' ('+p.pts.toFixed(1)+')')};
   });
 }
 function listeChefs(){
   const t=el('table'),ligne=(v,tag)=>{const tr=el('tr');v.forEach(x=>tr.append(el(tag,x)));t.append(tr)};
-  ligne(['Saison','Compétition','Vainqueur','Bonus du titre','Points'],'th');
-  CHEFS.filter(g=>periode().includes(g.an)).sort((a,b)=>b.an-a.an||a.nom.localeCompare(b.nom)).forEach(g=>ligne([g.an+'-'+(g.an+1),g.nom,g.eq,g.qui.join(', '),g.pts.toFixed(1)],'td'));
+  ligne(['Saison','Compétition','Vainqueur','+10 % supplémentaires (points)'],'th');
+  CHEFS.filter(g=>periode().includes(g.an)).sort((a,b)=>b.an-a.an||a.nom.localeCompare(b.nom)).forEach(g=>ligne([g.an+'-'+(g.an+1),g.nom,g.eq,g.qui.join(', ')],'td'));
   const d=el('details'),w=el('div',null,'x');w.append(t);d.append(el('summary','Qui reçoit le bonus du titre'),w);return d;
-}
-/* Le championnat d’un club : connu s’il a déjà été champion (les listes du palmarès suivent l’ordre de LIGUES),
-   sinon déduit des champions qui apparaissent dans ses matchs de championnat */
-function ligues(lignes){
-  const connu={};
-  for(const g of Object.values(GAGNANTS))g.champ.forEach((n,i)=>connu[cleEq(n)]=i);
-  const noms=Object.entries(connu).flatMap(([k,i])=>[k,...(VARIANTES.find(v=>v[0]===k)||[])].map(n=>[' '+n+' ',i]));
-  const votes={};
-  for(const x of lignes){
-    if(x.cat!=='Championnat'||!x.eq)continue;
-    const m=' '+cleClub(x.m)+' ',v=votes[cleEq(x.eq)]||(votes[cleEq(x.eq)]=[0,0,0,0,0]);
-    for(const i of new Set(noms.filter(([n])=>m.includes(n)).map(([,i])=>i)))v[i]++;
-  }
-  return eq=>{const k=cleEq(eq);if(k in connu)return connu[k];const v=votes[k];return v&&Math.max(...v)?v.indexOf(Math.max(...v)):null};
-}
-function meilleurs(){
-  const tout=Object.values(CL).flatMap(c=>Object.entries(c).flatMap(([id,j])=>j.lignes.map(x=>({id,j,x}))));
-  const ligue=ligues(tout.map(t=>t.x)),groupes={};
-  for(const {id,j,x} of tout){
-    x.meilleur=false;
-    if(x.hors)continue;
-    let nom=null;
-    if(x.cat==='Ligue des champions')nom='Ligue des champions';
-    else if(x.cat==='Sélection'&&x.comp==='wc')nom='Coupe du monde';
-    else if(x.cat==='Sélection')nom=CONTINENTS[x.comp]||null;
-    else if(x.cat==='Championnat'&&x.eq){const i=ligue(x.eq);if(i!=null)nom=LIGUES[i]}
-    if(!nom)continue;
-    const an=saison(x),g=groupes[an+'|'+nom]||(groupes[an+'|'+nom]={an,nom,joueurs:{}});
-    const p=g.joueurs[id]||(g.joueurs[id]={nom:j.nom,pts:0,lignes:[]});
-    p.pts+=x.pts;p.lignes.push(x);
-  }
-  MEILLEURS=Object.values(groupes).map(g=>{
-    const l=Object.values(g.joueurs),max=Math.max(...l.map(p=>p.pts));
-    const premiers=max>0?l.filter(p=>p.pts>max-1e-9):[];
-    premiers.forEach(p=>p.lignes.forEach(x=>x.meilleur=true));
-    return {an:g.an,nom:g.nom,qui:premiers.map(p=>p.nom),pts:max};
-  });
-}
-function listeMeilleurs(){
-  const ordre=['Ligue des champions','Coupe du monde',...Object.values(CONTINENTS),...LIGUES];
-  const l=MEILLEURS.filter(g=>periode().includes(g.an)&&g.qui.length).sort((a,b)=>b.an-a.an||ordre.indexOf(a.nom)-ordre.indexOf(b.nom));
-  const t=el('table'),ligne=(v,tag)=>{const tr=el('tr');v.forEach(x=>tr.append(el(tag,x)));t.append(tr)};
-  ligne(['Saison','Compétition','Meilleur joueur (+10 %)','Points'],'th');
-  l.forEach(g=>ligne([g.an+'-'+(g.an+1),g.nom,g.qui.join(', '),g.pts.toFixed(1)],'td'));
-  const d=el('details'),w=el('div',null,'x');w.append(t);d.append(el('summary','Meilleurs joueurs par compétition'),w);return d;
 }
 const sommeBonus=l=>l.reduce((s,x)=>s+bonus(x),0);
 const final=j=>j.total+sommeBonus(j.lignes);
@@ -231,12 +182,12 @@ function afficher(){
     cols.forEach(col=>tr.append(col.b?celluleBonus(j.lignes.filter(x=>x.cat===col.c)):cellule(j.lignes.filter(x=>x.cat===col.c&&(col.k==null||x.col===col.k)),col.c==='Championnat'&&col.k!=null&&$('ar').checked)));
     tr.append(el('td',final(j).toFixed(1),'tot'));body.append(tr);
   });
-  table.append(head,body);const w=el('div',null,'x');w.append(table);$('res').append(w,listeMeilleurs(),listeChefs());
+  table.append(head,body);const w=el('div',null,'x');w.append(table);$('res').append(w,listeChefs());
 }
 function detail(j){
   const t=el('table'),ligne=(v,tag)=>{const tr=el('tr');v.forEach(x=>tr.append(el(tag,x)));t.append(tr)};
   ligne(['Date','Match','Compétition','Note','Niveau','Adv.','Points','Équipe','Bonus'],'th');
-  j.lignes.forEach(x=>ligne([x.d,x.m,x.cat,x.note,x.niv.toFixed(2),x.adv.toFixed(1),x.hors?'non compté':x.pts.toFixed(1),x.eq||'?',bonus(x)?'+'+bonus(x).toFixed(1)+(x.meilleur?' (dont meilleur joueur)':''):'–'],'td'));
+  j.lignes.forEach(x=>ligne([x.d,x.m,x.cat,x.note,x.niv.toFixed(2),x.adv.toFixed(1),x.hors?'non compté':x.pts.toFixed(1),x.eq||'?',bonus(x)?'+'+bonus(x).toFixed(1):'–'],'td'));
   const w=el('div',null,'x');w.append(t);
   $('detail').replaceChildren(el('h2',j.nom+(j.club?' ('+j.club+')':'')),el('p','Matchs non comptés dans : '+(j.ignores.join(', ')||'aucune compétition'),'sub'),w);
   $('detail').scrollIntoView();
@@ -282,7 +233,6 @@ function reclasser(){
     const annees=Object.keys(CL).map(k=>+k.split(':')[1]).sort((a,b)=>b-a);
     if(!annees.length)throw 0;
     DISPO=annees;
-    meilleurs();
     chefs();
     const min=annees.at(-1),max=annees[0];
     for(let a=min;a<=max;a++){$('debut').add(new Option(a,a));$('fin').add(new Option(a+1,a+1))}
