@@ -19,6 +19,7 @@ thead th{position:sticky;top:0;background:var(--card);z-index:2}
 .nom{position:sticky;left:0;background:var(--card);text-align:left;z-index:1}thead .nom{z-index:3}
 th button{margin:0;border:0;padding:0;font-weight:700;color:var(--blue);background:none}
 .nom button{color:var(--ink);font-weight:600}.sub{color:var(--mute);font-size:.82rem}.tot{color:var(--gold);font-weight:700}
+fieldset{border:1px solid var(--line);margin:8px 0}#cases label{display:inline-block;margin:3px 12px 3px 0}
 </style></head><body>
 <h1>Mon Ballon d’Or, modèle B</h1>
 <label for="debut">De (année de départ)</label><select id="debut"></select>
@@ -27,6 +28,7 @@ th button{margin:0;border:0;padding:0;font-weight:700;color:var(--blue);backgrou
 <p id="etat" role="status">Chargement du classement…</p>
 <label><input id="ar" type="checkbox"> Championnat : séparer aller et retour</label>
 <p class="sub">Clique sur une compétition pour la déplier, sur un joueur pour voir ses matchs.</p>
+<fieldset><legend>Colonnes affichées et comptées</legend><div id="cases"></div></fieldset>
 <div id="res"></div><div id="detail"></div>
 <details><summary>Barème appliqué</summary>
 <p>Points = note × adversaire × niveau. Adversaire : classement UEFA (avant la saison) ou FIFA (avant le tournoi), par tranches de 5 rangs de 2,0 à 1,1, puis 1,0.</p>
@@ -58,7 +60,22 @@ const cleNation=n=>{const k=cleClub(n);return NATIONS[k]||k};
 const simple=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const bouton=(t,f)=>{const b=el('button',t);b.onclick=f;return b};
-const CATS=['Championnat','Coupe nationale','Supercoupes et Mondial','Ligue des champions','Ligue Europa','Sélection'];
+const CATS=['Championnat','Coupe nationale','Supercoupes et Mondial','Ligue des champions','Ligue Europa','Coupe du monde','Euro','Copa América','CAN','Coupe d’Asie','Gold Cup'];
+const catDe=x=>x.cat!=='Sélection'?x.cat:x.comp==='wc'?'Coupe du monde':CONTINENTS[x.comp]||x.comp;
+const aBonus=c=>c!=='Supercoupes et Mondial';
+const masque=new Set();/* cases décochées : nom de la colonne, ou « Bonus … » */
+const vues=l=>l.filter(x=>!masque.has(catDe(x)));
+const primes=l=>l.filter(x=>!masque.has('Bonus '+catDe(x)));
+function cases(){
+  const z=$('cases');z.replaceChildren();
+  const noms=CATS.flatMap(c=>aBonus(c)?[c,'Bonus '+c]:[c]);
+  z.append(bouton('Tout cocher',()=>{masque.clear();cases();afficher()}),bouton('Tout décocher',()=>{noms.forEach(n=>masque.add(n));cases();afficher()}),el('br'));
+  noms.forEach(n=>{
+    const l=el('label'),i=el('input');i.type='checkbox';i.checked=!masque.has(n);
+    i.onchange=()=>{const liste=CATS.includes(n)&&aBonus(n)?[n,'Bonus '+n]:[n];liste.forEach(k=>i.checked?masque.delete(k):masque.add(k));cases();afficher()};
+    l.append(i,' '+n);z.append(l);
+  });
+}
 const ORDRE=['g','r32','r16','qf','sf','f'],TOURS={g:'Groupes',r32:'16es',r16:'8es',qf:'Quarts',sf:'Demies',f:'Finale'};
 const ouvert=new Set();
 /* PALMARÈS : saison de départ|Ligue des champions|Ligue Europa|champions|coupes|sélections.
@@ -113,21 +130,42 @@ const FIFA2026=`Argentina,Spain,France,England,Portugal,Brazil,Morocco,Netherlan
 /* autres écritures (anglais et français) */
 const AUTRES={Argentina:'argentine',Spain:'espagne',England:'angleterre',Brazil:'bresil',Morocco:'maroc',Netherlands:'pays bas|holland',Belgium:'belgique',Germany:'allemagne',Croatia:'croatie',Colombia:'colombie',Mexico:'mexique',USA:'united states|etats unis',Japan:'japon',Switzerland:'suisse','IR Iran':'iran',Türkiye:'turkey|turquie',Ecuador:'equateur',Austria:'autriche','Korea Republic':'south korea|coree du sud',Australia:'australie',Algeria:'algerie',Egypt:'egypte',Norway:'norvege',"Côte d'Ivoire":'ivory coast',Sweden:'suede',Czechia:'czech republic|tchequie',Scotland:'ecosse',Tunisia:'tunisie','Congo DR':'dr congo|rd congo|democratic republic of the congo',Uzbekistan:'ouzbekistan','South Africa':'afrique du sud','Saudi Arabia':'arabie saoudite',Iraq:'irak',Jordan:'jordanie','Bosnia and Herzegovina':'bosnia herzegovina|bosnia|bosnie','Cabo Verde':'cape verde islands|cape verde|cap vert',Curaçao:'curacao',Haiti:'haiti','New Zealand':'nouvelle zelande'};
 const mots=s=>' '+simple(s).replace(/[^a-z0-9]+/g,' ').trim()+' ';
-const NOMS=FIFA2026.flatMap((n,i)=>[n,...(AUTRES[n]?AUTRES[n].split('|'):[])].map(a=>[mots(a),i+1])).sort((a,b)=>b[0].length-a[0].length);
-function rangs(texte){
-  let t=mots(texte);const r=[];
-  for(const [a,rang] of NOMS)while(t.includes(a)){r.push(rang);t=t.replace(a,' | ')}
-  return r;
+/* corrections.json, créé par admin.html */
+let CORR={rangs:{},coefs:{},joueurs:[]};
+const INDEX={};
+function indexer(cle){
+  if(INDEX[cle])return INDEX[cle];
+  const liste=CORR.rangs[cle]||(cle==='wc|2025'?FIFA2026:null);
+  if(!liste)return null;
+  return INDEX[cle]=liste.flatMap((n,i)=>{
+    const v=VARIANTES.find(g=>g.includes(cleEq(n)))||[];
+    return [n,...(AUTRES[n]?AUTRES[n].split('|'):[]),...v].map(a=>[mots(a),i+1]);
+  }).sort((a,b)=>b[0].length-a[0].length);
+}
+function rangs(texte,noms){
+  let t=mots(texte);const r=new Set();
+  for(const [a,rang] of noms)while(t.includes(a)){r.add(rang);t=t.replace(a,' | ')}
+  return [...r];
 }
 /* tranches de 5 rangs : 2,0 à 1,1, puis 1,0 */
 const coefFifa=rang=>rang>50?1:(20-Math.floor((rang-1)/5))/10;
 let NON_RECONNUS=new Set();
-function corrigerMondial(j){
+function corriger(j){
   for(const x of j.lignes){
-    if(x.cat!=='Sélection'||x.comp!=='wc'||saison(x)!==2025)continue;
-    const moi=rangs(x.eq||'')[0],autres=rangs(x.m).filter(r=>r!==moi);
+    const manuel=CORR.coefs[x.d+'|'+x.m+'|'+(x.eq||'')];
+    if(manuel){x.adv=manuel;x.pts=x.note*x.niv*manuel;continue}
+    if(x.cat==='Championnat')continue;
+    const noms=indexer((x.cat==='Sélection'?x.comp:'uefa')+'|'+saison(x));
+    if(!noms)continue;
+    const moi=rangs(x.eq||'',noms)[0],autres=rangs(x.m,noms).filter(r=>r!==moi);
     if(!moi||autres.length!==1){NON_RECONNUS.add(x.d+' '+x.m);continue}
     x.adv=coefFifa(autres[0]);x.pts=x.note*x.niv*x.adv;
+  }
+}
+function ajouterJoueurs(){
+  for(const p of CORR.joueurs){
+    const k='classementv18:'+p.saison,c=CL[k]||(CL[k]={});
+    if(!Object.values(c).some(j=>simple(j.nom)===simple(p.nom)))c['ajout:'+simple(p.nom)]={nom:p.nom,club:p.club,total:0,sans:0,ignores:[],lignes:[]};
   }
 }
 let CHEFS=[];
@@ -151,11 +189,11 @@ function chefs(){
 function listeChefs(){
   const t=el('table'),ligne=(v,tag)=>{const tr=el('tr');v.forEach(x=>tr.append(el(tag,x)));t.append(tr)};
   ligne(['Saison','Compétition','Vainqueur','+10 % supplémentaires (points)'],'th');
-  CHEFS.filter(g=>periode().includes(g.an)).sort((a,b)=>b.an-a.an||a.nom.localeCompare(b.nom)).forEach(g=>ligne([g.an+'-'+(g.an+1),g.nom,g.eq,g.qui.join(', ')],'td'));
+  CHEFS.filter(g=>periode().includes(g.an)&&!masque.has('Bonus '+g.nom)).sort((a,b)=>b.an-a.an||a.nom.localeCompare(b.nom)).forEach(g=>ligne([g.an+'-'+(g.an+1),g.nom,g.eq,g.qui.join(', ')],'td'));
   const d=el('details'),w=el('div',null,'x');w.append(t);d.append(el('summary','Qui reçoit le bonus du titre'),w);return d;
 }
 const sommeBonus=l=>l.reduce((s,x)=>s+bonus(x),0);
-const final=j=>j.total+sommeBonus(j.lignes);
+const final=j=>somme(vues(j.lignes))+sommeBonus(primes(j.lignes));
 const somme=l=>l.reduce((s,x)=>s+x.pts,0);
 function celluleBonus(l){const b=sommeBonus(l);return el('td',b?'+'+b.toFixed(1):'–','tot')}
 function cellule(l,sep){
@@ -185,9 +223,10 @@ function afficher(){
   if(!l.length){$('res').append(el('p','Aucun classement pour cette période.'));return}
   const cols=[];
   CATS.forEach(c=>{
-    const b=BONUS[c]&&{c,b:true,t:'Bonus '+c};
+    const b=aBonus(c)&&!masque.has('Bonus '+c)&&{c,b:true,t:'Bonus '+c};
+    if(masque.has(c)){if(b)cols.push(b);return}
     if(!ouvert.has(c)){cols.push({c,t:c});if(b)cols.push(b);return}
-    const keys=c==='Championnat'?[1,2,3,4,5,6,7,8,9,10]:ORDRE.filter(k=>l.some(j=>j.lignes.some(x=>x.cat===c&&x.col===k)));
+    const keys=c==='Championnat'?[1,2,3,4,5,6,7,8,9,10]:ORDRE.filter(k=>l.some(j=>j.lignes.some(x=>catDe(x)===c&&x.col===k)));
     keys.forEach(k=>cols.push({c,k,t:c==='Championnat'?'n°'+k:TOURS[k]}));
     cols.push({c,t:'Total '+c});if(b)cols.push(b);
   });
@@ -201,7 +240,7 @@ function afficher(){
     n.append(bouton((r+1)+'. '+j.nom,()=>detail(j)));
     if(j.sans)n.append(el('div',j.sans+' match(s) sans note','sub'));
     tr.append(n);
-    cols.forEach(col=>tr.append(col.b?celluleBonus(j.lignes.filter(x=>x.cat===col.c)):cellule(j.lignes.filter(x=>x.cat===col.c&&(col.k==null||x.col===col.k)),col.c==='Championnat'&&col.k!=null&&$('ar').checked)));
+    cols.forEach(col=>tr.append(col.b?celluleBonus(j.lignes.filter(x=>catDe(x)===col.c)):cellule(j.lignes.filter(x=>catDe(x)===col.c&&(col.k==null||x.col===col.k)),col.c==='Championnat'&&col.k!=null&&$('ar').checked)));
     tr.append(el('td',final(j).toFixed(1),'tot'));body.append(tr);
   });
   table.append(head,body);const w=el('div',null,'x');w.append(table);$('res').append(w,listeChefs());
@@ -209,7 +248,7 @@ function afficher(){
 function detail(j){
   const t=el('table'),ligne=(v,tag)=>{const tr=el('tr');v.forEach(x=>tr.append(el(tag,x)));t.append(tr)};
   ligne(['Date','Match','Compétition','Note','Niveau','Adv.','Points','Équipe','Bonus'],'th');
-  j.lignes.forEach(x=>ligne([x.d,x.m,x.cat,x.note,x.niv.toFixed(2),x.adv.toFixed(1),x.hors?'non compté':x.pts.toFixed(1),x.eq||'?',bonus(x)?'+'+bonus(x).toFixed(1):'–'],'td'));
+  vues(j.lignes).forEach(x=>ligne([x.d,x.m,x.cat,x.note,x.niv.toFixed(2),x.adv.toFixed(1),x.hors?'non compté':x.pts.toFixed(1),x.eq||'?',!masque.has('Bonus '+catDe(x))&&bonus(x)?'+'+bonus(x).toFixed(1):'–'],'td'));
   const w=el('div',null,'x');w.append(t);
   $('detail').replaceChildren(el('h2',j.nom+(j.club?' ('+j.club+')':'')),el('p','Matchs non comptés dans : '+(j.ignores.join(', ')||'aucune compétition'),'sub'),w);
   $('detail').scrollIntoView();
@@ -250,16 +289,17 @@ function reclasser(){
   try{
     const r=await fetch(FICHIER,{cache:'no-cache'});if(!r.ok)throw 0;
     const d=await r.json();
-    for(const k in d)if(k.startsWith('bo:classementv18:')){const j=serre(JSON.parse(d[k]),deplie);if(Object.keys(j).length){Object.values(j).forEach(corrigerMondial);Object.values(j).forEach(regle);CL[k.slice(3)]=j}}
-    reclasser();
+    try{const c=await fetch('corrections.json',{cache:'no-cache'});if(c.ok)CORR={...CORR,...await c.json()}}catch(e){}
+    for(const k in d)if(k.startsWith('bo:classementv18:')){const j=serre(JSON.parse(d[k]),deplie);if(Object.keys(j).length){Object.values(j).forEach(corriger);Object.values(j).forEach(regle);CL[k.slice(3)]=j}}
+    reclasser();ajouterJoueurs();
     const annees=Object.keys(CL).map(k=>+k.split(':')[1]).sort((a,b)=>b-a);
     if(!annees.length)throw 0;
     DISPO=annees;
-    chefs();
+    chefs();cases();
     const min=annees.at(-1),max=annees[0];
     for(let a=min;a<=max;a++){$('debut').add(new Option(a,a));$('fin').add(new Option(a+1,a+1))}
     $('debut').value=max;$('fin').value=max+1;
-    $('etat').textContent=NON_RECONNUS.size?'Mondial 2026, adversaire non reconnu (ancien coefficient gardé) :\n'+[...NON_RECONNUS].join('\n'):'';afficher();
+    $('etat').textContent=NON_RECONNUS.size?'Adversaire non reconnu (ancien coefficient gardé) :\n'+[...NON_RECONNUS].join('\n'):'';afficher();
   }catch(e){$('etat').textContent='Classement indisponible pour le moment.'}
 })();
 </script></body></html>
