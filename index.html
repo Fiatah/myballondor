@@ -130,7 +130,7 @@ const FIFA2026=`Argentina,Spain,France,England,Portugal,Brazil,Morocco,Netherlan
 /* autres écritures (anglais et français) */
 const AUTRES={Argentina:'argentine',Spain:'espagne',England:'angleterre',Brazil:'bresil',Morocco:'maroc',Netherlands:'pays bas|holland',Belgium:'belgique',Germany:'allemagne',Croatia:'croatie',Colombia:'colombie',Mexico:'mexique',USA:'united states|etats unis',Japan:'japon',Switzerland:'suisse','IR Iran':'iran',Türkiye:'turkey|turquie',Ecuador:'equateur',Austria:'autriche','Korea Republic':'south korea|coree du sud',Australia:'australie',Algeria:'algerie',Egypt:'egypte',Norway:'norvege',"Côte d'Ivoire":'ivory coast',Sweden:'suede',Czechia:'czech republic|tchequie',Scotland:'ecosse',Tunisia:'tunisie','Congo DR':'dr congo|rd congo|democratic republic of the congo',Uzbekistan:'ouzbekistan','South Africa':'afrique du sud','Saudi Arabia':'arabie saoudite',Iraq:'irak',Jordan:'jordanie','Bosnia and Herzegovina':'bosnia herzegovina|bosnia|bosnie','Cabo Verde':'cape verde islands|cape verde|cap vert',Curaçao:'curacao',Haiti:'haiti','New Zealand':'nouvelle zelande'};
 const mots=s=>' '+simple(s).replace(/[^a-z0-9]+/g,' ').trim()+' ';
-/* corrections.json, créé par admin.html */
+/* réglages de admin.html, rangés dans la sauvegarde (clé bo:admin) */
 let CORR={rangs:{},coefs:{},joueurs:[]};
 const INDEX={};
 function indexer(cle){
@@ -154,8 +154,9 @@ function corriger(j){
   for(const x of j.lignes){
     const manuel=CORR.coefs[x.d+'|'+x.m+'|'+(x.eq||'')];
     if(manuel){x.adv=manuel;x.pts=x.note*x.niv*manuel;continue}
-    if(x.cat==='Championnat')continue;
-    const noms=indexer((x.cat==='Sélection'?x.comp:'uefa')+'|'+saison(x));
+    /* clubs : le coefficient UEFA est déjà enregistré dans la sauvegarde */
+    if(x.cat!=='Sélection')continue;
+    const noms=indexer(x.comp+'|'+saison(x));
     if(!noms)continue;
     const moi=rangs(x.eq||'',noms)[0],autres=rangs(x.m,noms).filter(r=>r!==moi);
     if(!moi||autres.length!==1){NON_RECONNUS.add(x.d+' '+x.m);continue}
@@ -163,7 +164,8 @@ function corriger(j){
   }
 }
 function ajouterJoueurs(){
-  for(const p of CORR.joueurs){
+  for(const p of CORR.joueurs||[]){
+    if(!p.saison)continue;
     const k='classementv18:'+p.saison,c=CL[k]||(CL[k]={});
     if(!Object.values(c).some(j=>simple(j.nom)===simple(p.nom)))c['ajout:'+simple(p.nom)]={nom:p.nom,club:p.club,total:0,sans:0,ignores:[],lignes:[]};
   }
@@ -289,7 +291,7 @@ function reclasser(){
   try{
     const r=await fetch(FICHIER,{cache:'no-cache'});if(!r.ok)throw 0;
     const d=await r.json();
-    try{const c=await fetch('corrections.json',{cache:'no-cache'});if(c.ok)CORR={...CORR,...await c.json()}}catch(e){}
+    if(d['bo:admin'])CORR={...CORR,...JSON.parse(d['bo:admin'])};
     for(const k in d)if(k.startsWith('bo:classementv18:')){const j=serre(JSON.parse(d[k]),deplie);if(Object.keys(j).length){Object.values(j).forEach(corriger);Object.values(j).forEach(regle);CL[k.slice(3)]=j}}
     reclasser();ajouterJoueurs();
     const annees=Object.keys(CL).map(k=>+k.split(':')[1]).sort((a,b)=>b-a);
@@ -299,7 +301,7 @@ function reclasser(){
     const min=annees.at(-1),max=annees[0];
     for(let a=min;a<=max;a++){$('debut').add(new Option(a,a));$('fin').add(new Option(a+1,a+1))}
     $('debut').value=max;$('fin').value=max+1;
-    $('etat').textContent=NON_RECONNUS.size?'Adversaire non reconnu (ancien coefficient gardé) :\n'+[...NON_RECONNUS].join('\n'):'';afficher();
+    $('etat').textContent='';afficher();
   }catch(e){$('etat').textContent='Classement indisponible pour le moment.'}
 })();
 </script></body></html>
